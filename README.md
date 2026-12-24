@@ -1,45 +1,70 @@
-# UpgradeAI
+# UpgradeAI — Website Growth Desk
 
-UpgradeAI is a website-prospecting and sales workspace for a small web-design agency.
+UpgradeAI is a SaaS workspace for a website-improvement agency: discover businesses, audit public websites, qualify opportunities, prepare proposals and manage the sales pipeline.
 
-## Current build
+## Included application features
 
-- Prospect CRM with create, edit, delete, search, CSV export and sales stages.
-- Business directory shortcuts for Google Maps searches. Search results are external and must be reviewed and saved by a person; no scraping or verified-lead claims.
-- Website audits through Google's PageSpeed Insights / Lighthouse API (mobile or desktop; performance, accessibility, best practices and SEO categories).
-- Saved audit history, evidence/opportunity summaries and report view.
-- Proposal editor with audit context, editable scope/price, print-to-PDF.
-- Sales pipeline and local JSON backup.
-- Responsive layout for mobile and desktop.
+- Supabase email/password authentication (sign up, sign in, sign out).
+- Per-user cloud workspace snapshot storage protected by Supabase RLS.
+- Local browser fallback when cloud login is not configured.
+- Google Places business discovery by city, country and industry, with manual review and add-to-CRM.
+- Prospect CRM with create/edit/delete, search, CSV export and sales stages.
+- Google Lighthouse / PageSpeed website audit for mobile or desktop.
+- Audit history, category scores and evidence-led opportunity summaries.
+- Proposal drafting from audit results, editable fee/scope and print-to-PDF.
+- Sales pipeline and JSON backup.
+- Responsive mobile and desktop interface.
 
-## Deploy
+## 1. Deploy the website
 
-This is a static application. Enable GitHub Pages in repository Settings → Pages → Deploy from a branch → main → /(root). Then open the Pages URL.
+The repository includes a GitHub Actions Pages workflow. Pushes to `main` deploy automatically. Open the repository's Actions tab to verify the latest run. The workflow is configured to initialise GitHub Pages; if GitHub requires it, visit Settings → Pages and select **GitHub Actions** as the build and deployment source.
 
-## Audit API setup
+## 2. Configure Supabase (existing Garage Operations project)
 
-1. In Google Cloud Console create/select a project.
-2. Enable the PageSpeed Insights API.
-3. Create an API key and restrict it to PageSpeed Insights API; apply sensible quotas.
-4. In UpgradeAI → Connections & settings, enter the key.
-5. Run an audit using a public http/https website. Reports are lab measurements and can vary.
+Use the existing Garage Operations project; do not create a new Supabase project for UpgradeAI.
 
-Without a key, the public endpoint may work under low quota, but is not guaranteed.
+1. Open the Supabase SQL Editor for Garage Operations.
+2. Run the complete SQL in `supabase/upgradeai_schema.sql`.
+3. In Supabase Authentication → URL Configuration, set the deployed GitHub Pages URL as the Site URL and add it to Redirect URLs.
+4. In UpgradeAI, choose Connect your database and enter the project URL and the public anon/publishable key.
+5. Create an account with email/password. If email confirmation is enabled, confirm the email, then sign in.
+6. The app saves a per-user JSON workspace to `up_workspaces`. Row Level Security restricts each account to its own row.
 
-## Existing Supabase project
+Only the anon/publishable key belongs in the browser. Never put the Supabase service-role key in the website or GitHub repository. Existing local-only data can be exported from Settings before switching devices/accounts.
 
-The SQL file `supabase/upgradeai_schema.sql` is designed for the existing Garage Operations project. Run it in Supabase SQL Editor. It creates isolated `up_` tables, user_id ownership, RLS and authenticated grants.
+## 3. Enable live business discovery (Google Places)
 
-Important: this first deployed build deliberately does **not** claim cloud sync or authentication is active. The settings page can hold project details locally, but Supabase Auth/CRUD synchronization must be implemented and verified before multi-user or multi-device production use. Never place a service-role key in browser code.
+The discovery UI uses the Google Places API (New) from a Supabase Edge Function. It does not scrape Google Maps pages.
 
-## Data
+Requirements:
+- Enable Places API (New) and billing in Google Cloud.
+- Create an API key restricted to Places API (New).
+- Install Supabase CLI and log in from a computer or terminal.
+- Link the existing Garage Operations project and set secrets:
 
-Current workspace data is stored in the browser's localStorage. Use Settings → Download workspace backup regularly. Clearing browser storage can remove this data.
+```bash
+supabase login
+supabase link --project-ref ptluwoeogfkqavhspdjj
+supabase secrets set GOOGLE_PLACES_API_KEY=YOUR_RESTRICTED_GOOGLE_PLACES_KEY
+supabase functions deploy upgradeai-discovery
+```
+
+The function verifies the signed-in user's Supabase session. It returns up to 15 Places results; review each business listing and add it deliberately. Google Places billing and usage limits apply.
+
+## 4. Website audits
+
+The current browser audit calls Google's PageSpeed Insights API. Add a restricted PageSpeed Insights API key in Settings. Enable PageSpeed Insights API in Google Cloud and restrict the key to that API. Do not use an unrestricted key. For a stricter production deployment, set a server-side secret and deploy the optional `upgradeai-pagespeed` Edge Function; the static frontend currently calls the Google endpoint directly.
+
+## 5. Data and commercial readiness
+
+Cloud workspace snapshots, sign-in and discovery are implemented in code, but require the setup steps above and successful live testing in your own Supabase/Google accounts. No live third-party API key or account is bundled.
+
+The current product is a strong first SaaS release foundation, not a guarantee of paying customers or a substitute for professional website-development delivery. Before selling subscriptions broadly, add subscription billing, team/organisation roles, audit quotas, server-side PageSpeed proxying, automated tests/monitoring and a privacy/terms page.
 
 ## Responsible prospecting
 
-- Manually review directory listings and website findings.
-- Do not claim that a score proves a business needs a redesign.
-- Confirm recommendations, scope, prices and timelines with the client.
-- Use public contact details only where there is a lawful basis; comply with UK GDPR/PECR, US CAN-SPAM and other applicable rules.
-- Do not send bulk unsolicited email or ignore opt-outs.
+- Review every result and verify the website and contact details.
+- Do not claim a Lighthouse score proves a business needs a redesign.
+- Confirm project scope, pricing and timelines with the client.
+- Respect opt-outs and comply with applicable UK GDPR/PECR, US CAN-SPAM and other marketing rules.
+- No unsolicited bulk email sending is built into this app.
