@@ -46,3 +46,18 @@ grant select, insert, update, delete on public.up_prospects, public.up_audits, p
 create index if not exists up_prospects_user_status_idx on public.up_prospects(user_id,status);
 create index if not exists up_audits_user_created_idx on public.up_audits(user_id,created_at desc);
 create index if not exists up_proposals_user_created_idx on public.up_proposals(user_id,created_at desc);
+
+-- Single per-user workspace snapshot used by the SaaS auth/sync layer.
+-- RLS ensures a signed-in user can only read/write their own workspace.
+create table if not exists public.up_workspaces (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ workspace jsonb not null default '{}'::jsonb,
+ updated_at timestamptz not null default now()
+);
+alter table public.up_workspaces enable row level security;
+drop policy if exists "up_workspaces_owner_all" on public.up_workspaces;
+create policy "up_workspaces_owner_all" on public.up_workspaces
+ for all to authenticated
+ using (user_id = auth.uid())
+ with check (user_id = auth.uid());
+grant select, insert, update, delete on public.up_workspaces to authenticated;
